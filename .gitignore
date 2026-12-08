@@ -1,0 +1,20 @@
+# Dossiers de profil navigateur (COOKIES SESSIONS)
+profil_chrome_persistant/
+chrome_profile/
+
+# Fichiers de session (NE JAMAIS PARTAGER)
+auth_instagram.json
+auth_tiktok.json
+auth_site_taches.json
+
+# Configuration personnelle
+config.json
+
+# Fichiers temporaires Python
+__pycache__/
+*.pyc
+
+# Rapports générés
+rapport_*.txt
+rapport_*.csv
+historique.json
