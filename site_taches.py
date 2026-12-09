@@ -1,6 +1,5 @@
 """
 site_taches.py — Module de gestion du site PR.Social (Instagram + TikTok).
-Mode H24/7 : tourne en boucle jusqu'a Ctrl+C.
 """
 
 import os
@@ -175,51 +174,102 @@ def gerer_action_reseau(onglet_reseau, nom_reseau, type_action):
         return
     
     onglet_reseau.bring_to_front()
-    time.sleep(3)
+    time.sleep(5) # Attente simple pour le chargement
+    
     console.print(f"[yellow]Action sur {nom_reseau} (Type: {type_action})...[/yellow]")
     
     try:
         if nom_reseau == "Instagram":
             if type_action == "like":
-                bouton_jaime = onglet_reseau.locator("svg[aria-label*='aime'], svg[aria-label*='Like']").first
-                if bouton_jaime.count() > 0 and bouton_jaime.is_visible():
-                    console.print("[green]Clic sur le coeur 'J'aime' (Instagram) ![/green]")
-                    bouton_jaime.click()
-                    time.sleep(1.5)
+                # 1. On cherche le coeur UNIQUEMENT dans la section principale (hors commentaires)
+                heart = onglet_reseau.locator("section svg[aria-label*='aime'], section svg[aria-label*='Like']").first
+                
+                # On verifie s'il est deja like
+                deja_like = onglet_reseau.locator("section svg[aria-label*='n\'aime plus'], section svg[aria-label*='n\'aime']").count() > 0
+                
+                if deja_like:
+                    console.print("[yellow]Deja aime (already_liked).[/yellow]")
                 else:
-                    console.print("[yellow]Bouton J'aime introuvable (deja fait).[/yellow]")
+                    if heart.count() > 0:
+                        console.print("[green]Bouton J'aime principal trouve ! Clic en cours...[/green]")
+                        try:
+                            heart.locator("xpath=ancestor::*[@role='button'][1]").click(timeout=3000)
+                        except:
+                            heart.click(force=True)
+                        time.sleep(2)
+                        console.print("[green]Like effectue (Instagram) ![/green]")
+                    else:
+                        # --- PLAN B : TON IDEE DU PLUS GRAND CHIFFRE ---
+                        console.print("[yellow]Coeur introuvable via selecteur. Recherche du plus grand nombre...[/yellow]")
+                        boutons_actions = onglet_reseau.locator("section div[role='button']")
+                        max_val = -1
+                        index_max = -1
+                        
+                        for i in range(boutons_actions.count()):
+                            try:
+                                texte = boutons_actions.nth(i).inner_text().replace(" ", "").replace("\n", "")
+                                if texte.isdigit():
+                                    val = int(texte)
+                                    if val > max_val:
+                                        max_val = val
+                                        index_max = i
+                            except:
+                                pass
+                                
+                        if index_max != -1:
+                            console.print(f"[green]Plus grand nombre trouve : {max_val}. Clic sur le bouton...[/green]")
+                            boutons_actions.nth(index_max).click(force=True)
+                            time.sleep(2)
+                        else:
+                            console.print("[red]Bouton J'aime et chiffres introuvables.[/red]")
+                        # -----------------------------------------------
             else:
+                # --- FOLLOW INSTAGRAM ---
                 bouton_suivre = onglet_reseau.locator("button:has-text('Suivre'), div[role='button']:has-text('Suivre')").first
                 if bouton_suivre.count() > 0 and bouton_suivre.is_visible():
                     console.print("[green]Clic sur 'Suivre' (Instagram) ![/green]")
                     bouton_suivre.click()
                     time.sleep(1.5)
                 else:
-                    console.print("[yellow]Bouton Suivre introuvable (deja fait).[/yellow]")
+                    console.print("[yellow]Bouton Suivre introuvable. Verification si c'est un Like...[/yellow]")
+                    # Fallback Like (Meme logique)
+                    deja_like = onglet_reseau.locator("section svg[aria-label*='n\'aime plus']").count() > 0
+                    if deja_like:
+                        console.print("[yellow]Deja aime (already_liked).[/yellow]")
+                    else:
+                        heart = onglet_reseau.locator("section svg[aria-label*='aime']").first
+                        if heart.count() > 0:
+                            try:
+                                heart.locator("xpath=ancestor::*[@role='button'][1]").click(timeout=3000)
+                            except:
+                                heart.click(force=True)
+                            time.sleep(1.5)
+                            console.print("[green]Like effectue via fallback (Instagram) ![/green]")
+                        else:
+                            console.print("[red]Ni Suivre ni J'aime trouve.[/red]")
                     
         elif nom_reseau == "TikTok":
             if type_action == "like":
+                # --- LIKE TIKTOK ---
+                time.sleep(1.5)
                 video_tiktok = onglet_reseau.locator("video").first
                 if video_tiktok.count() > 0 and video_tiktok.is_visible():
                     console.print("[green]Double clic sur la video pour 'J'aime' (TikTok) ![/green]")
                     video_tiktok.dblclick()
                     time.sleep(1.5)
                 else:
-                    conteneur = onglet_reseau.locator("[data-e2e='recommend-list-item-container']").first
-                    if conteneur.count() > 0 and conteneur.is_visible():
-                        console.print("[green]Double clic sur la publication (TikTok) ![/green]")
-                        conteneur.dblclick()
-                        time.sleep(1.5)
-                    else:
-                        console.print("[yellow]Bouton J'aime introuvable (deja fait).[/yellow]")
+                    console.print("[green]Double clic generique (TikTok) ![/green]")
+                    onglet_reseau.mouse.dblclick(400, 400)
+                    time.sleep(1.5)
             else:
+                # --- FOLLOW TIKTOK ---
                 bouton_suivre = onglet_reseau.locator("button:has-text('Suivre')").first
                 if bouton_suivre.count() > 0 and bouton_suivre.is_visible():
                     console.print("[green]Clic sur 'Suivre' (TikTok) ![/green]")
                     bouton_suivre.click()
                     time.sleep(1.5)
                 else:
-                    console.print("[yellow]Bouton Suivre introuvable (deja fait).[/yellow]")
+                    console.print("[yellow]Bouton Suivre introuvable (TikTok).[/yellow]")
                     
     except Exception as e:
         console.print(f"[red]Erreur lors de l'action {nom_reseau} : {e}[/red]")
@@ -288,60 +338,62 @@ def executer_taches(page, context, delai_min, delai_max):
         type_action = "follow"
         
         try:
-            # 1. GESTION DU BOUTON CONTINUER (CORRIGE)
-            # On utilise un try/except court pour ne pas bloquer si le bouton est cache par une popup
+            # 1. GESTION DU BOUTON CONTINUER
             try:
                 bouton_continuer = page.locator("button:has-text('Continuer')").first
                 if bouton_continuer.is_visible(timeout=1000):
                     console.print("[bold yellow]Detection de 'Continuer'. Tentative de clic...[/bold yellow]")
-                    bouton_continuer.click(timeout=2000) # On laisse seulement 2 secondes pour cliquer
+                    bouton_continuer.click(timeout=2000)
                     time.sleep(2)
             except:
-                # Si ca echoue (car cache par 'Commencer'), on ne fait rien et on continue
                 pass
 
-            # 2. GESTION DU BOUTON OUVRIR L'AUTRE TACHE
-            try:
-                bouton_autre_tache = page.locator("button:has-text(\"Ouvrir l'autre\")").first
-                if bouton_autre_tache.is_visible(timeout=1000):
-                    console.print("[bold yellow]Detection de 'Ouvrir l'autre tache'. Clic...[/bold yellow]")
-                    bouton_autre_tache.click(timeout=3000)
-                    time.sleep(2.5)
-            except:
-                pass
-
-            # 3. LECTURE DU TYPE DE TACHE ET CLIC SUR COMMENCER
+            # 2. GESTION DU BOUTON COMMENCER & LECTURE DU TITRE
             try:
                 bouton_commencer = page.locator("button:has-text('Commencer')").first
                 if bouton_commencer.is_visible(timeout=1000):
                     try:
-                        texte_modal = page.locator("div[role='dialog'], .modal-content, body").first.inner_text()
-                        if "J'aime" in texte_modal or "aime" in texte_modal.lower():
-                            type_action = "like"
-                            console.print("[cyan]Type de tache detecte : J'AIME (Like)[/cyan]")
-                        else:
-                            type_action = "follow"
-                            console.print("[cyan]Type de tache detecte : ABONNEMENT (Follow)[/cyan]")
+                        titre_tache = page.locator("div[role='dialog'] h2, .modal-content h2, h2").first.inner_text()
                     except:
-                        pass
+                        titre_tache = page.locator("div[role='dialog'], .modal-content").first.inner_text().split('\n')[0]
+                        
+                    if "J'aime" in titre_tache or "aime" in titre_tache.lower():
+                        type_action = "like"
+                        console.print("[cyan]Type de tache detecte : J'AIME (Like)[/cyan]")
+                    else:
+                        type_action = "follow"
+                        console.print("[cyan]Type de tache detecte : ABONNEMENT (Follow)[/cyan]")
 
                     console.print("[yellow]Clic sur 'Commencer'...[/yellow]")
                     bouton_commencer.click(timeout=3000)
-                    time.sleep(2.5) 
+                    time.sleep(2) 
             except:
                 pass
 
-            # 4. GESTION DU POPUP "PLACES PRISES"
+            # 3. GESTION DES POPUPS APRES COMMENCER
+            # A. Ouvrir l'autre tache
             try:
-                if page.locator("text=Toutes les places sont prises").is_visible(timeout=1000):
-                    console.print("[bold yellow]Places prises. Clic sur 'Tache suivante'...[/bold yellow]")
-                    page.locator("button:has-text('che suivante')").first.click(timeout=3000)
+                bouton_autre_tache = page.locator("button:has-text(\"Ouvrir l'autre\")").first
+                if bouton_autre_tache.is_visible(timeout=1500):
+                    console.print("[bold yellow]Popup 'Autre tache en cours' detectee. Clic...[/bold yellow]")
+                    bouton_autre_tache.click(timeout=3000)
+                    time.sleep(2.5)
+                    continue
+            except:
+                pass
+
+            # B. Tache suivante (places prises/erreurs)
+            try:
+                bouton_suivante_modal = page.locator("button:has-text('che suivante')").first
+                if bouton_suivante_modal.is_visible(timeout=1000):
+                    console.print("[bold yellow]Tache indisponible. Clic sur 'Tache suivante'...[/bold yellow]")
+                    bouton_suivante_modal.click(timeout=3000)
                     time.sleep(2)
                     continue
             except:
                 pass
 
-            # 5. GESTION DU POPUP "AFFICHER D'AUTRES TACHES"
+            # C. Afficher d'autres taches
             try:
                 if page.locator("button:has-text(\"Afficher d'autres\")").is_visible(timeout=1000):
                     console.print("[bold yellow]Popup 'Verification'. Clic sur 'Afficher d'autres taches'...[/bold yellow]")
@@ -351,7 +403,7 @@ def executer_taches(page, context, delai_min, delai_max):
             except:
                 pass
 
-            # 6. RECHERCHE DU LIEN
+            # 4. RECHERCHE DU LIEN
             try:
                 lien_reseau = page.locator(f"a[href*='{reseau_courant}.com']").first
                 if lien_reseau.is_visible(timeout=3000):
@@ -363,7 +415,7 @@ def executer_taches(page, context, delai_min, delai_max):
             except:
                 pass
 
-            # 7. ACTION SUR LE RESEAU
+            # 5. ACTION SUR LE RESEAU
             if onglet_reseau:
                 gerer_action_reseau(onglet_reseau, nom_reseau_affiche, type_action)
                 page.bring_to_front()
@@ -385,7 +437,7 @@ def executer_taches(page, context, delai_min, delai_max):
                         time.sleep(1.5)
                 except: pass
 
-            # 8. GESTION DE L'ECHEC / FIN DE LISTE / PAUSE
+            # 6. GESTION DE L'ECHEC / FIN DE LISTE / PAUSE
             if not action_effectuee:
                 console.print(f"[red]Echec ou plus de taches sur {nom_reseau_affiche}. Verification...[/red]")
                 try:
@@ -423,7 +475,7 @@ def executer_taches(page, context, delai_min, delai_max):
                             if attendre_pause(page, nom_reseau_affiche):
                                  continue
                             else:
-                                console.print("[bold yellow]Plus de taches nulle part. Attente de 5 minutes avant de re-verifier...[/bold yellow]")
+                                console.print("[bold yellow]Plus de taches nulle part. Attente de 5 minutes...[/bold yellow]")
                                 time.sleep(300)
                                 page.goto(URL_TASKS, wait_until="domcontentloaded")
                                 time.sleep(2)
@@ -436,7 +488,7 @@ def executer_taches(page, context, delai_min, delai_max):
                                      time.sleep(1.5)
                                 continue
                     else:
-                        console.print("[bold yellow]Plus de taches sur TikTok. Retour sur Instagram pour verifier...[/bold yellow]")
+                        console.print("[bold yellow]Plus de taches sur TikTok. Retour sur Instagram...[/bold yellow]")
                         reseau_courant = "instagram"
                         nom_reseau_affiche = "Instagram"
                         page.locator('button[data-net="instagram"]').click()
@@ -448,7 +500,7 @@ def executer_taches(page, context, delai_min, delai_max):
                              if attendre_pause(page, nom_reseau_affiche):
                                   continue
                              else:
-                                console.print("[bold yellow]Plus de taches nulle part. Attente de 5 minutes avant de re-verifier...[/bold yellow]")
+                                console.print("[bold yellow]Plus de taches nulle part. Attente de 5 minutes...[/bold yellow]")
                                 time.sleep(300)
                                 page.goto(URL_TASKS, wait_until="domcontentloaded")
                                 time.sleep(2)
